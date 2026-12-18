@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Serial Vapist: every puff is evidence",
+  "short_name": "Serial Vapist",
+  "description": "Count every puff, see what vaping is doing to your lungs, and cut down at your own pace.",
+  "start_url": "./#/counter",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1014",
+  "theme_color": "#0E1014",
+  "categories": ["health", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

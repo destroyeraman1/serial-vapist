@@ -1,0 +1,28 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Serial Vapist",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server.js",
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Serial Vapist is running at (http://localhost:[0-9]+)",
+        "uriFormat": "%s"
+      }
+    },
+    {
+      "name": "Run Serial Vapist (open on phone, same Wi-Fi)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server.js",
+      "env": { "HOST": "0.0.0.0" },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Serial Vapist is running at (http://localhost:[0-9]+)",
+        "uriFormat": "%s"
+      }
+    }
+  ]
+}
