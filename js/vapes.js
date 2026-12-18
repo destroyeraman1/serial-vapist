@@ -53,8 +53,10 @@ function mixHex(a, b, t) {
 }
 
 let vapeSvgCount = 0;
-/* Draw a vape. type: one of VAPE_TYPES ids. color/liquid: hex colours. */
-function vapeSVG(type, color, liquid) {
+/* Draw a vape. type: one of VAPE_TYPES ids. color/liquid: hex colours.
+   level (optional, 0 to 1): how full the tank or the liquid bar on the screen looks. */
+function vapeSVG(type, color, liquid, level) {
+  const lv = level == null ? null : Math.max(0, Math.min(1, level));
   const id = 'v' + (++vapeSvgCount);
   const light = mixHex(color, '#ffffff', 0.38);
   const dark = mixHex(color, '#000000', 0.38);
@@ -65,10 +67,14 @@ function vapeSVG(type, color, liquid) {
     <linearGradient id="${id}t" x1="0" x2="1"><stop offset="0" stop-color="#d9dde4"/><stop offset=".5" stop-color="#9aa1ad"/><stop offset="1" stop-color="#5d636e"/></linearGradient>
     <linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".25"/></linearGradient>
   </defs>`;
-  const glass = (x, y, w, h, r, lx, ly, lw, lh) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#15171d" opacity=".9"/>
-     <rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" rx="${Math.max(2, r - 3)}" fill="${liquid}" opacity=".9"/>
+  const glass = (x, y, w, h, r, lx, ly, lw, lh) => {
+    if (lv != null) { const bottom = ly + lh, full = bottom - (y + 5); lh = full * lv; ly = bottom - lh; }
+    const lr = Math.min(Math.max(2, r - 3), lh / 2);
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#15171d" opacity=".9"/>
+     ${lh > 0.5 ? `<rect x="${lx}" y="${ly.toFixed(1)}" width="${lw}" height="${lh.toFixed(1)}" rx="${lr.toFixed(1)}" fill="${liquid}" opacity=".9"/>` : ''}
      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="url(#${id}g)"/>`;
+  };
+  const barW = lv == null ? 24 : 36 * lv;
   const shine = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" fill="#fff" opacity=".22"/>`;
   let art = '';
   switch (type) {
@@ -83,7 +89,7 @@ function vapeSVG(type, color, liquid) {
         <rect x="65" y="85.5" width="2" height="4" rx="1" fill="#4FE3B5"/>
         <circle cx="73" cy="87.5" r="3.2" fill="${liquid}"/>
         <rect x="42" y="99" width="36" height="6" rx="3" fill="#2a2e38"/>
-        <rect x="42" y="99" width="24" height="6" rx="3" fill="${liquid}"/>
+        ${barW > 0.5 ? `<rect x="42" y="99" width="${barW.toFixed(1)}" height="6" rx="${Math.min(3, barW / 2).toFixed(1)}" fill="${liquid}"/>` : ''}
         <circle cx="60" cy="150" r="11" fill="none" stroke="${shade}" stroke-width="3" opacity=".55"/>
         <circle cx="60" cy="150" r="3" fill="${shade}" opacity=".55"/>`;
       break;

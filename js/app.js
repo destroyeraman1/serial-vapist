@@ -140,6 +140,7 @@ const blank = () => ({
   cravings: [],                 // timestamps of cravings beaten with SOS
   deviceStart: Date.now(),
   devices: 0,
+  liquidAdj: null,              // { at, pct }: what the device's own screen showed, to count down from
   plan: null,                   // { pace, start: 'YYYY-MM-DD', baseline, source: 'guess'|'real' }
   steps: {},
   symptoms: { ids: [], at: 0 },
@@ -205,6 +206,17 @@ function money(n) {
   return c + (n < 10 ? n.toFixed(2) : n.toFixed(0));
 }
 const puffsSince = ts => { let n = 0; for (let i = state.puffs.length - 1; i >= 0 && state.puffs[i] >= ts; i--) n++; return n; };
+// how much liquid is left in the current device or pod, as a % (estimated from puffs,
+// or counted down from the % the device's own screen showed)
+function liquidLeft() {
+  const cap = capacityPuffs();
+  const adj = state.liquidAdj && state.liquidAdj.at >= state.deviceStart ? state.liquidAdj : null;
+  const since = puffsSince(adj ? adj.at : state.deviceStart);
+  const pct = Math.max(0, Math.min(100, (adj ? adj.pct : 100) - since / cap * 100));
+  return { pct, cap, left: Math.round(pct / 100 * cap), adj };
+}
+const pctText = p => p > 0 && p < 1 ? '<1' : String(Math.round(p));
+let liquidEdit = false;
 
 /* ---------- the cut-down plan ---------- */
 const planWeekOf = k => Math.max(0, Math.floor(daysBetween(state.plan.start, k) / 7));
@@ -356,9 +368,9 @@ function startWizard(edit) {
 }
 const chip = (act, val, on, html) => `<button type="button" class="chip" data-act="${act}" data-val="${esc(val)}" aria-pressed="${on}">${html}</button>`;
 const SAFE_PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const vapeArt = v => (v.usePhoto && SAFE_PHOTO.test(v.photo || ''))
+const vapeArt = (v, level) => (v.usePhoto && SAFE_PHOTO.test(v.photo || ''))
   ? `<img class="vape-svg vape-photo" src="${v.photo}" alt="Your vape">`
-  : vapeSVG(v.type, colorOf(v.color).hex, flavorOf(v.flavor).liquid);
+  : vapeSVG(v.type, colorOf(v.color).hex, flavorOf(v.flavor).liquid, level);
 // "Not sure" nicotine: the usual strength for that kind of vape (UK and EU cap it at 20 mg)
 function guessStrength(v) {
   const capped = v.currency === '£' || v.currency === '€';
@@ -680,7 +692,7 @@ function counterRest() {
   const ppp = pricePerPuff();
   const week = puffsSince(addDays(startOfDay(Date.now()), -6));
   const last = lastPuff();
-  const cap = capacityPuffs(), used = puffsSince(state.deviceStart), left = Math.max(0, cap - used);
+  const L = liquidLeft(), cap = L.cap, left = L.left;
   const pace = perDayPace();
   const daysLeft = pace > 0 ? left / pace : null;
   const disp = typeOf(v.type).kind === 'disposable';
@@ -710,11 +722,24 @@ function counterRest() {
     <div class="stat"><span class="stat-label">Cravings beaten today</span><span class="stat-val">${beaten}</span><span class="stat-note">${state.cravings.length} all time</span></div>
   </section>
   <section class="card device-card">
-    <div class="device-head"><span class="device-mini">${vapeArt(v)}</span>
+    <div class="device-head"><span class="device-mini">${vapeArt(v, L.pct / 100)}</span>
       <div><h2>${disp ? 'This device' : 'This pod or tank'}</h2>
-      <p class="muted-text">${used.toLocaleString()} of about ${cap.toLocaleString()} puffs used${daysLeft != null && left > 0 ? `. About ${daysLeft < 1 ? 'less than a day' : plural(Math.round(daysLeft), 'day')} left at your pace.` : left === 0 ? '. Probably empty by now.' : '.'}</p></div></div>
-    <div class="tank" role="img" aria-label="${Math.round(left / cap * 100)}% left"><span style="width:${(left / cap * 100).toFixed(1)}%;background:${flavorOf(v.flavor).liquid}"></span></div>
-    <button type="button" class="btn ghost small" data-act="newdevice">${disp ? 'Started a new device' : 'Refilled or new pod'}</button>
+      <p class="liquid-big"><b>${pctText(L.pct)}%</b> liquid left</p>
+      <p class="muted-text">${L.adj ? `Counting down from the ${L.adj.pct}% your device showed` : 'Estimated from your puffs'}. ${left > 0
+        ? `About ${left.toLocaleString()} of ${cap.toLocaleString()} puffs left${daysLeft != null ? `, ${daysLeft < 1 ? 'less than a day' : plural(Math.round(daysLeft), 'day')} at your pace` : ''}.`
+        : 'Probably empty by now.'}</p></div></div>
+    <div class="tank" role="img" aria-label="About ${pctText(L.pct)}% liquid left"><span style="width:${L.pct.toFixed(1)}%;background:${flavorOf(v.flavor).liquid}"></span></div>
+    ${L.pct > 0 && L.pct <= 15 ? `<p class="hint">Almost empty. If you're cutting down, this is a good moment to switch to a lower strength, or not replace it at all.</p>` : ''}
+    ${liquidEdit ? `<div class="liquid-form">
+      <label class="field"><span class="field-h">${disp ? 'What % does your device show right now?' : 'About how full is it right now, in %?'}</span>
+        <input type="number" inputmode="numeric" min="0" max="100" step="1" id="liquidInput" placeholder="e.g. 60"></label>
+      <div class="row-btns"><button type="button" class="btn primary small" data-act="liquid-save">Save</button>
+        <button type="button" class="btn ghost small" data-act="liquid-cancel">Cancel</button></div>
+      <p class="fine">From now on, the app counts down from that number every time you tap.</p></div>` : ''}
+    <div class="row-btns">
+      ${liquidEdit ? '' : `<button type="button" class="btn ghost small" data-act="liquid-edit">${disp ? 'My device shows a %' : 'Set how full it is'}</button>`}
+      <button type="button" class="btn ghost small" data-act="newdevice">${disp ? 'Started a new device' : 'Refilled or new pod'}</button>
+    </div>
   </section>
   <section class="card"><h2>Today, hour by hour</h2>${barChart(hourCols, { aria: 'Puffs per hour today', limit: null })}</section>
   <section class="card"><h2>Last 7 days</h2>${barChart(dayCols, { aria: 'Puffs per day, last 7 days', limit: todayLimit() })}</section>
@@ -725,7 +750,7 @@ function viewCounter() {
   app.innerHTML = `<div id="cTop">${counterTop()}</div>
   <section class="tap-zone">
     <button type="button" class="vape-btn" data-act="puff" aria-label="Log a puff">
-      <span class="vape-glow" aria-hidden="true"></span>${vapeArt(v)}<span class="clouds" aria-hidden="true"></span>
+      <span class="vape-glow" aria-hidden="true"></span>${vapeArt(v, liquidLeft().pct / 100)}<span class="clouds" aria-hidden="true"></span>
     </button>
     <p class="tap-hint">Tap your vape every time you take a puff</p>
     <div class="row-btns">
@@ -740,6 +765,8 @@ function refreshCounter() {
   if (!top) return render();
   top.innerHTML = counterTop();
   rest.innerHTML = counterRest();
+  const art = document.querySelector('.vape-btn .vape-svg'); // keep the big vape's screen or tank level in step
+  if (art && art.tagName.toLowerCase() === 'svg') art.outerHTML = vapeArt(state.vape, liquidLeft().pct / 100);
   document.getElementById('undoBtn').disabled = !state.puffs.length;
   updatePill();
   tick();
@@ -1103,7 +1130,16 @@ document.addEventListener('click', e => {
     }
     case 'newdevice':
       if (!confirm('Start counting a fresh device or pod from now?')) return;
-      state.deviceStart = Date.now(); state.devices++; save(); toast('Fresh one started.'); return refreshCounter();
+      state.deviceStart = Date.now(); state.devices++; state.liquidAdj = null; liquidEdit = false;
+      save(); toast('Fresh one started.'); return refreshCounter();
+    case 'liquid-edit': liquidEdit = true; refreshCounter(); return document.getElementById('liquidInput')?.focus();
+    case 'liquid-cancel': liquidEdit = false; return refreshCounter();
+    case 'liquid-save': {
+      const n = parseFloat(document.getElementById('liquidInput').value);
+      if (!(n >= 0 && n <= 100)) return toast('Type a number from 0 to 100.');
+      state.liquidAdj = { at: Date.now(), pct: Math.round(n) }; liquidEdit = false; save();
+      toast(`Got it. Counting down from ${Math.round(n)}%.`); return refreshCounter();
+    }
     case 'sos': return openSOS();
     case 'sos-close': return closeSOS();
     case 'sos-win':

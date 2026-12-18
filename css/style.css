@@ -201,6 +201,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .device-mini .vape-svg { height: 100%; width: auto; }
 .tank { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; margin: 12px 0 4px; }
 .tank span { display: block; height: 100%; border-radius: 6px; }
+.liquid-big { margin: 2px 0 2px; font-size: 15px; color: var(--muted); }
+.liquid-big b { font-size: 28px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+.liquid-form { margin: 6px 0 4px; }
+.device-card .row-btns { margin-top: 10px; }
 
 /* bar chart */
 .chart { position: relative; }

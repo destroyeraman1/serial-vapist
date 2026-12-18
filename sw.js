@@ -1,6 +1,6 @@
 /* Serial Vapist service worker: lets the app open without internet.
    Network first (so changes show up right away), cached copy when offline. */
-const CACHE = 'serialvapist-v3';
+const CACHE = 'serialvapist-v4';
 const ASSETS = [
   './',
   './index.html',
